@@ -1,0 +1,154 @@
+{
+  "session_id": "mixed-s19-000",
+  "built_with": {
+    "exclude_keys": "dev14-exclude.txt",
+    "n_sessions": 12,
+    "seed": 19,
+    "chart_source": "chartqa_val",
+    "session": 0,
+    "out": null
+  },
+  "items": [
+    {
+      "file": "01.jpg",
+      "source": "textvqa",
+      "item_id": "textvqa-39594",
+      "image_key": "76ef17f23108ea7b",
+      "question": "what number is written on the blue and white sign?",
+      "prompt": "About one of the pictures I shared: what number is written on the blue and white sign?",
+      "answers": [
+        "15",
+        "15",
+        "15",
+        "15",
+        "15",
+        "15",
+        "15",
+        "15",
+        "15",
+        "15"
+      ],
+      "reference": "15"
+    },
+    {
+      "file": "02.jpg",
+      "source": "textvqa",
+      "item_id": "textvqa-35926",
+      "image_key": "a3abc549d131a435",
+      "question": "what is the picture on the left side?",
+      "prompt": "About one of the pictures I shared: what is the picture on the left side?",
+      "answers": [
+        "the mona lisa",
+        "mona lisa",
+        "mona lisa",
+        "mona lisa",
+        "monalisa",
+        "monalisa",
+        "mona lisa",
+        "mona lisa",
+        "answering does not require reading text in the image",
+        "answering does not require reading text in the image"
+      ],
+      "reference": "mona lisa"
+    },
+    {
+      "file": "03.jpg",
+      "source": "textvqa",
+      "item_id": "textvqa-37098",
+      "image_key": "266eae2b02331a87",
+      "question": "what is the name of the road on the exit?",
+      "prompt": "About one of the pictures I shared: what is the name of the road on the exit?",
+      "answers": [
+        "100 north",
+        "100 north",
+        "100 north",
+        "100 north",
+        "100 north",
+        "132",
+        "100 north",
+        "100 north",
+        "100 north",
+        "100 north"
+      ],
+      "reference": "100 north"
+    },
+    {
+      "file": "04.jpg",
+      "source": "textvqa",
+      "item_id": "textvqa-37696",
+      "image_key": "82bd77605feeed3b",
+      "question": "what two letters can be found on the gold team's hat?",
+      "prompt": "About one of the pictures I shared: what two letters can be found on the gold team's hat?",
+      "answers": [
+        "gt",
+        "ct",
+        "ct",
+        "ct",
+        "gt",
+        "gt",
+        "gr",
+        "ct",
+        "gt",
+        "ct"
+      ],
+      "reference": "ct"
+    },
+    {
+      "file": "05.png",
+      "source": "chartqa",
+      "item_id": "chartqaval-1276",
+      "image_key": "34017e77b3c41f26afb0019098f50fc7",
+      "question": "What was the average price of one barrel of Brent Crude oil in May 2021?",
+      "prompt": "About one of the pictures I shared: What was the average price of one barrel of Brent Crude oil in May 2021?",
+      "answers": [
+        "68.53"
+      ],
+      "reference": "68.53"
+    },
+    {
+      "file": "06.jpg",
+      "source": "textvqa",
+      "item_id": "textvqa-38825",
+      "image_key": "71f1f2ec4981f62c",
+      "question": "what type of beer is that?",
+      "prompt": "About one of the pictures I shared: what type of beer is that?",
+      "answers": [
+        "scotch ale",
+        "old chub",
+        "old chub scotch ale",
+        "scotch ale",
+        "old chub",
+        "scotch ale",
+        "ale",
+        "old chub scotch ale",
+        "scotch ale",
+        "old chub scotch ale"
+      ],
+      "reference": "scotch ale"
+    },
+    {
+      "file": "07.png",
+      "source": "chartqa",
+      "item_id": "chartqaval-1224",
+      "image_key": "fbbba0c2b2487674f7cf66f3d4d1e076",
+      "question": "What was the global net sales of Tapestry Incorporated in 2020?",
+      "prompt": "About one of the pictures I shared: What was the global net sales of Tapestry Incorporated in 2020?",
+      "answers": [
+        "4961.4"
+      ],
+      "reference": "4961.4"
+    },
+    {
+      "file": "08.png",
+      "source": "chartqa",
+      "item_id": "chartqaval-1034",
+      "image_key": "e7e0bea2eaca4f470bd1b94491b6cfd5",
+      "question": "What percentage of Puma's sales were footwear in 2020?",
+      "prompt": "About one of the pictures I shared: What percentage of Puma's sales were footwear in 2020?",
+      "answers": [
+        "45.2"
+      ],
+      "reference": "45.2"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Data (download: docs/EXPERIMENTS.md); /data without a slash also matches a symlink
+/data
+
+# New run outputs. The committed results are tracked anyway; add new ones with `git add -f`.
+/results/
+/cache/
+
+# macOS
+.DS_Store

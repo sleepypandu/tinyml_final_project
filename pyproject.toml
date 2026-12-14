@@ -1,0 +1,33 @@
+[project]
+name = "ktv"
+version = "1.0.0"
+description = "KTV: question-blind compression of a vision-language model's image KV cache under a hard memory cap"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "accelerate>=1.16.0",
+    "pillow>=13.0.0",
+    "pyarrow>=26.0.1",
+    "torch>=2.15.0",
+    "torchvision>=0.29.2",
+    "transformers==5.23.0",
+]
+
+[project.optional-dependencies]
+demo = [
+    "gradio>=6.32.0",
+]
+video = [
+    "imageio>=2.37",
+    "imageio-ffmpeg>=0.6",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
