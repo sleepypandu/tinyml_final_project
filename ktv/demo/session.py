@@ -355,7 +355,9 @@ class DemoSession:
             return Memory(0.0, 0.0, 0.0, 0.0)
         images_16bit = sum(sizes) * self.bytes_per_token
         text_charged = cache.total_bytes() - cache.image_bytes()  # text is dense, charged at 16 bits
-        text = text_charged * torch.finfo(cache.dtype).bits / 16  # ... and stored in the model's dtype
+        dense = next((lay.dense_k for lay in cache.layers if lay.dense_k is not None), None)
+        stored = cache.dtype if dense is None else dense.dtype  # ... and stored as the dense keys are (the tiny
+        text = text_charged * torch.finfo(stored).bits / 16  # model's first parameter is fp32, its cache bf16)
         segs = [cache.segment_of_image(k) for k in range(len(sizes))]
         shares = [cache.image_bytes([k]) / (n * self.bytes_per_token) for k, n in enumerate(sizes)]
         entries = [sum(cache.entries(layer, seg) for layer in range(cache.num_layers)) / (cache.num_layers * n)

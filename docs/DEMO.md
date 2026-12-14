@@ -56,7 +56,7 @@ everything, use `git clone https://github.com/sleepypandu/tinyml_final_project.g
 
 `demo.sh` prints each step as it goes: it installs the Python packages (`uv sync --extra demo`), downloads the model
 on the first run (about 7.5 GB, 5–15 minutes), runs a warm-up (two drawn charts, under a minute) so your first
-question is not slow, and opens **http://127.0.0.1:7860** in your browser. Stop it with Ctrl-C.
+question is not slow, and opens **http://127.0.0.1:7860** in your browser (or the next free port, if another app holds 7860). Stop it with Ctrl-C.
 
 To try the interface without the model, use `./demo.sh --tiny`: a tiny random model on the CPU, ready in seconds,
 whose answers are noise.
@@ -67,7 +67,7 @@ Options (pass them to `demo.sh`):
 | --- | --- | --- |
 | `--cap` | `1/32` | the starting cap: 1/32, 1/16, 1/8, 1/4, 1/2 or 1/1 of the pictures' 16-bit memory |
 | `--max-new-tokens` | 32 | longest answer, in tokens (greedy decoding) |
-| `--port` | 7860 | use another one if 7860 is taken |
+| `--port` | 7860, or the next free port | if another app holds 7860 (VS Code often does), the demo picks the next free one and says so; give a port to use exactly that one |
 | `--host` | 127.0.0.1 | `0.0.0.0` to open it to other machines on your network |
 | `--device` | `cuda` if there is an NVIDIA GPU, else `mps` on a Mac, else `cpu` | `cpu` is about 100× slower |
 | `--no-warmup` | off | skip the warm-up run |

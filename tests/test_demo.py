@@ -392,10 +392,12 @@ def test_panels_draw_while_a_picture_is_compressing(adapter, bank):
     session.feed_picture(synthetic_chart(1))  # shared, not yet compressed (the page's first progress step)
     assert session.pending
     rows = app.table_rows(session)
-    assert len(rows) == 2 and rows[1][2] == "…" and rows[0][2] != "…"
+    assert len(rows) == 2 and all(len(row) == 2 + 2 * len(SIDES) for row in rows)  # memory and entries per cache
+    assert rows[1][2] == "…" and rows[0][2] != "…"
     assert "Compressing" in app.memory_html(session)
     app.times_html(session)
-    assert list(app.cache_memory(session)) == [UNCOMPRESSED, *SIDES]
+    mems = app.cache_memory(session)
+    assert list(mems) == [UNCOMPRESSED, *SIDES] and mems[UNCOMPRESSED].endswith(" · 1/1")
     assert session.pending  # drawing the panels compressed nothing
     session.compress()
     rows = app.table_rows(session)
@@ -409,11 +411,14 @@ def test_answer_table():
 
     mems = {UNCOMPRESSED: "36.9 MB", "KTV": "4.40 MB", "H2O": "4.40 MB"}
     sample = {"index": 7, "source": "chartqa", "answers": ["45.2"], "reference": "45.2"}
-    answers = {UNCOMPRESSED: Answer("45.2", 0.1, 3), "KTV": Answer("45.2", 0.1, 3)}
+    answers = {UNCOMPRESSED: Answer("45.2", 0.1, 3), "KTV": Answer("45.2", 1.25, 3)}
     text = app.answer_markdown(answers, mems, sample, short=True, cut=False)
     assert "Reference answer: **45.2**" in text and "| … |" in text  # H2O has not answered yet
+    assert text.splitlines()[0] == "| Cache | Answer | Same? | Correct? | Memory | Time |"
     line = [x for x in text.splitlines() if x.startswith("| **KTV**")][0]
     assert line.count("✓") == 2  # same as uncompressed, and correct
+    assert line.endswith("| 4.40 MB | 1.2 s |")  # its memory and answer time, in their own columns
+    assert all(x.count("|") == 7 for x in text.splitlines()[:5])  # every row has every column
 
 
 def test_the_page_builds(adapter, bank):

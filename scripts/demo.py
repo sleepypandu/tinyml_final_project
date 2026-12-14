@@ -27,6 +27,7 @@ import html  # noqa: E402
 import json  # noqa: E402
 import logging  # noqa: E402
 import platform  # noqa: E402
+import socket  # noqa: E402
 import subprocess  # noqa: E402
 import sys  # noqa: E402
 import tempfile  # noqa: E402
@@ -61,6 +62,7 @@ MODEL = "Qwen/Qwen2.5-VL-3B-Instruct"
 MAX_IMAGE_TOKENS = 512  # as in the experiments
 CAP_CHOICES = ("1/32", "1/16", "1/8", "1/4", "1/2", "1/1")  # the cap's stops: shares of the pictures' 16-bit memory
 DEFAULT_CAP = "1/32"  # the experiments' main cap
+DEFAULT_PORT = 7860  # gradio's usual; the next free one is used if another app holds it
 BASELINES = [name for name in SIDES if name != "KTV"]
 SLOTS = [UNCOMPRESSED, *SIDES]  # the region maps, left to right
 SAMPLES = Path(__file__).resolve().parent / "demo_samples"
@@ -83,6 +85,9 @@ CSS = """
 .ktv-table {border-collapse:collapse; font-size:12px; width:100%; font-variant-numeric: tabular-nums}
 .ktv-table th, .ktv-table td {padding:2px 6px; text-align:right; white-space:nowrap}
 .ktv-table th:nth-child(-n+2), .ktv-table td:nth-child(-n+2) {text-align:left}
+.ktv-table th.ktv-group {text-align:center; border-bottom:1px solid rgba(127,127,127,.35)}
+.ktv-table .ktv-sub th {text-align:right; font-weight:500; opacity:.8}
+.ktv-table .ktv-first {border-left:1px solid rgba(127,127,127,.35)}
 .ktv-gallery label.float {position:static !important; margin:0 0 6px}
 .ktv-gallery .grid-wrap {min-height:0 !important; max-height:none !important; height:auto !important;
                          overflow:visible !important; padding:0 !important}
@@ -95,7 +100,8 @@ CSS = """
 .ktv-map label.float {font-size:12px !important}
 .ktv-chat img {max-height:150px !important; width:auto !important; object-fit:contain}
 .ktv-chat table {font-size:14px}
-.ktv-chat th, .ktv-chat td:first-child {white-space:nowrap}
+.ktv-chat th, .ktv-chat td:first-child, .ktv-chat td:nth-last-child(-n+2) {white-space:nowrap}
+.ktv-chat td:nth-last-child(-n+2) {font-variant-numeric:tabular-nums; text-align:right}
 .ktv-seg > .wrap:not([data-testid]) {display:grid !important; grid-auto-flow:column; grid-auto-columns:1fr;
                 gap:0 !important; border:1px solid var(--border-color-primary); border-radius:var(--radius-lg);
                 overflow:hidden}
@@ -244,13 +250,12 @@ def times_html(session: DemoSession | None) -> str:
 
 
 def table_rows(session: DemoSession | None) -> list[list]:
-    """Per picture: number, origin, its memory share under KTV, and the share of its tokens each cache keeps
+    """Per picture: number, origin, its memory share under each cache, and the share of its tokens each cache keeps
     ("…" for a picture shared but not compressed yet)."""
     if session is None or not session.pictures:
         return []
     names = list(session.sides)
-    entries = {name: session.memory(name).entries for name in names}
-    shares = session.memory(names[0]).shares
+    mem = {name: session.memory(name) for name in names}
 
     def share(name: str, values: list[float], i: int) -> str:
         return "…" if session.sides[name].new_picture == i else fraction_label(values[i])
@@ -259,7 +264,8 @@ def table_rows(session: DemoSession | None) -> list[list]:
     for i in range(len(session.pictures)):
         meta = session.meta[i] or {}
         label = f"sample {meta['index'] + 1}" if "index" in meta else "upload"
-        rows.append([str(i + 1), label, share(names[0], shares, i), *[share(n, entries[n], i) for n in names]])
+        rows.append([str(i + 1), label, *[share(n, mem[n].shares, i) for n in names],
+                     *[share(n, mem[n].entries, i) for n in names]])
     return rows
 
 
@@ -267,37 +273,52 @@ SHORT_NAMES = {"KTV": "KTV", "Attention Matching": "AM", "H2O": "H2O"}
 
 
 def table_html(session: DemoSession | None) -> str:
-    """The per-picture table, compact: memory of each picture (KTV) and the entries each cache keeps."""
+    """The per-picture table, compact: each cache's memory of each picture and the entries it keeps."""
     if session is None or not session.pictures:
         return "<div class='ktv-muted'>No pictures yet.</div>"
     names = list(session.sides)
-    head = ("<tr><th>#</th><th>from</th><th>KTV memory</th>"
-            + "".join(f"<th>{SHORT_NAMES.get(n, html.escape(n))} entries</th>" for n in names) + "</tr>")
-    body = "".join("<tr>" + "".join(f"<td>{html.escape(c)}</td>" for c in row) + "</tr>" for row in table_rows(session))
+    k = len(names)
+    short = [html.escape(SHORT_NAMES.get(n, n)) for n in names]
+    head = (f"<tr><th rowspan='2'>#</th><th rowspan='2'>from</th><th colspan='{k}' class='ktv-group'>memory</th>"
+            f"<th colspan='{k}' class='ktv-group'>entries kept</th></tr><tr class='ktv-sub'>"
+            + "".join(f"<th{' class=ktv-first' if j == 0 else ''}>{n}</th>" for _ in range(2) for j, n in enumerate(short))
+            + "</tr>")
+
+    def cells(row: list) -> str:
+        return "".join(f"<td{' class=ktv-first' if j in (2, 2 + k) else ''}>{html.escape(c)}</td>"
+                       for j, c in enumerate(row))
+
+    body = "".join(f"<tr>{cells(row)}</tr>" for row in table_rows(session))
     return (f"<table class='ktv-table'>{head}{body}</table><div class='ktv-muted'>Memory: the picture's share of its "
-            "16-bit size. Entries: the share of its tokens kept, averaged over layers.</div>")
+            "16-bit size in each cache. Entries: the share of its tokens kept, averaged over layers.</div>")
 
 
 def cache_memory(session: DemoSession) -> dict[str, str]:
-    """Each cache's picture memory, formatted (the uncompressed cache: the pictures at 16-bit)."""
-    out = {name: fmt_bytes(session.memory(name).images) for name in session.sides}
-    return {UNCOMPRESSED: fmt_bytes(session.memory(next(iter(session.sides))).images_16bit), **out}
+    """Each cache's picture memory, formatted, with its share of the pictures at 16-bit (the uncompressed cache:
+    the pictures at 16-bit)."""
+    first = session.memory(next(iter(session.sides)))
+    out = {UNCOMPRESSED: f"{fmt_bytes(first.images_16bit)} · 1/1"}
+    for name in session.sides:
+        m = session.memory(name)
+        share = fraction_label(m.images / m.images_16bit) if m.images_16bit else "0"
+        out[name] = f"{fmt_bytes(m.images)} · {share}"
+    return out
 
 
 def answer_markdown(answers: dict, mems: dict[str, str], sample: dict | None, short: bool, cut: bool) -> str:
-    """The answer table: every cache's answer as it arrives, whether it says what the uncompressed cache says, and
-    (sample questions, short answers) whether it is right."""
+    """The answer table: every cache's answer as it arrives, whether it says what the uncompressed cache says,
+    (sample questions, short answers) whether it is right, its picture memory and how long it took to answer."""
     order = list(mems)
     full = answers.get(UNCOMPRESSED)
     scored = sample is not None and short
-    head = "| Cache | Answer | Same? |" + (" Correct? |" if scored else "")
-    rule = "|:--|:--|:-:|" + (":-:|" if scored else "")
+    head = "| Cache | Answer | Same? |" + (" Correct? |" if scored else "") + " Memory | Time |"
+    rule = "|:--|:--|:-:|" + (":-:|" if scored else "") + "--:|--:|"
     lines = [head, rule]
     for name in order:
-        who = f"**{name}**<br><small>{mems[name]}</small>"
+        who = f"**{name}**"
         a = answers.get(name)
         if a is None:
-            lines.append(f"| {who} | … | |" + (" |" if scored else ""))
+            lines.append(f"| {who} | … | |" + (" |" if scored else "") + f" {mems[name]} | … |")
             continue
         same = "—" if name == UNCOMPRESSED else (
             "…" if full is None else ("✓" if answers_agree(a.text, full.text, short) else ("✗" if short else "≠")))
@@ -305,9 +326,13 @@ def answer_markdown(answers: dict, mems: dict[str, str], sample: dict | None, sh
         if scored:
             s = score_answer(sample["source"], a.text, sample["answers"])
             cell += " ✓ |" if s >= 0.999 else " ✗ |" if s <= 0 else f" {s:.2f} |"
+        cell += f" {mems[name]} | {a.seconds:.1f} s |"
         lines.append(cell)
     notes = ["Same?: says what the uncompressed cache says."
-             + (" Correct?: the benchmark's score against the reference." if scored else "")]
+             + (" Correct?: the benchmark's score against the reference." if scored else "")
+             + " Memory: the pictures as each cache stores them, and their share of the 16-bit size (the text,"
+               " never compressed, is the same in every cache)."
+             + " Time: from the question to the last answer token."]
     if sample is not None:
         ref = md_cell(sample["reference"])
         notes.append(f"Reference answer: **{ref}** (sample {sample['index'] + 1}; "
@@ -677,6 +702,30 @@ def build(adapter: ModelAdapter, bank: QueryBank, default_cap: str, max_new_toke
     return app
 
 
+def port_free(host: str, port: int) -> bool:
+    """Whether ``port`` can be bound on ``host`` (checked before the model loads, not after)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        try:
+            sock.bind((host, port))
+        except OSError:
+            return False
+    return True
+
+
+def pick_port(host: str, port: int | None) -> int:
+    """``port`` if given (exits clearly if it is taken), else the first free one from DEFAULT_PORT."""
+    if port is not None:
+        if not port_free(host, port):
+            sys.exit(f"Port {port} is in use. Pick another with --port, e.g. ./demo.sh --port {port + 1}")
+        return port
+    for candidate in range(DEFAULT_PORT, DEFAULT_PORT + 50):
+        if port_free(host, candidate):
+            if candidate != DEFAULT_PORT:
+                log.info("port %d is in use (another app holds it): using %d instead", DEFAULT_PORT, candidate)
+            return candidate
+    sys.exit(f"No free port in {DEFAULT_PORT}-{DEFAULT_PORT + 49}. Pick one with --port.")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tiny", action="store_true", help="a tiny random model on the CPU (answers are noise)")
@@ -686,11 +735,13 @@ def main() -> None:
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else
                     "mps" if torch.backends.mps.is_available() else "cpu")
     ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--port", type=int, default=7860)
+    ap.add_argument("--port", type=int, default=None,
+                    help=f"default: {DEFAULT_PORT}, or the next free port if another app holds it")
     ap.add_argument("--no-warmup", action="store_true", help="skip the warm-up run at startup")
     ap.add_argument("--no-browser", action="store_true", help="do not open the page in a browser when ready")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    port = pick_port(args.host, args.port)  # before the model loads: a taken port should not cost the warm-up
     if not args.tiny:
         check_memory(args.device)
     log.info("building the tiny random model on the CPU" if args.tiny else
@@ -705,8 +756,8 @@ def main() -> None:
     notice = ("Tiny random model on the CPU: its answers are noise. This mode only exercises the interface (memory, "
               "cap, kept entries); run without --tiny for the real model.") if args.tiny else ""
     app = build(adapter, bank, args.cap, max_new, load_samples(), notice)
-    log.info("ready: opening http://%s:%d", args.host, args.port)
-    app.queue(default_concurrency_limit=1).launch(server_name=args.host, server_port=args.port, css=CSS,
+    log.info("ready: opening http://%s:%d", args.host, port)
+    app.queue(default_concurrency_limit=1).launch(server_name=args.host, server_port=port, css=CSS,
                                                   theme=gr.themes.Soft(), allowed_paths=[str(app.pictures_dir)],
                                                   show_error=True, inbrowser=not args.no_browser)
 
