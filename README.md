@@ -21,6 +21,8 @@ byte is measured on the cache tensors.
 
 <p align="center"><img src="results/demo/ktv_demo_frame8.png" width="800" alt="KTV compressing an 8-image session: each picture's tokens tinted by the merged entry that stands for them"></p>
 
+**Demo:** [watch the demo video](https://drive.google.com/file/d/181607sJIgRqxetKzksm52JWqWbF6IDcI/view?usp=sharing)
+
 ## Results
 
 On 37 held-out sessions of ChartQA and TextVQA images (8 images per session), KL from the uncompressed model's
